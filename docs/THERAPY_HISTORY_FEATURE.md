@@ -8,7 +8,9 @@
    It merges the newest Loop release (if there is one), runs the history tests, and
    then starts a second run called **Build only**.
 2. When **Build only** finishes, TestFlight → Loop → install that build.
-3. Watch Loop for a day. If something's wrong: TestFlight → Previous Builds.
+3. Watch Loop for a day. If something's wrong, see steps 7 and 8.
+
+Building isn't enough: the 90 days belong to the build **installed on the phone**.
 
 There is no automatic schedule: GitHub keeps disabling the scheduled **4. Build Loop**
 in Loop forks. That isn't something you did, and nothing here can fix it. If a workflow
@@ -24,16 +26,23 @@ shows as disabled, click **Enable workflow** and run it.
 6. Merging on the Mac still works: `cd ~/xcode/Loop/LoopWorkspace`, run
    `Scripts/update_feature_branch.sh`, then run workflow 5. To throw away a merge
    that wasn't pushed: `Scripts/update_feature_branch.sh --undo`.
-7. Stuck? Install the newest regular Loop build from TestFlight. Settings carry over.
-   It does **not** rebuild itself: to keep a working fallback, enable **4. Build Loop**
-   and run it on branch **main** every ~2 months.
+7. A new build misbehaves: TestFlight → Previous Builds → install the last good one
+   (each build works for 90 days).
+8. The feature itself is the problem: build regular Loop. Actions → **4. Build Loop** →
+   Enable workflow → Run workflow → branch **main** → Run, then install it from
+   TestFlight. Allow about 25 minutes plus Apple's processing; if Loop isn't working
+   meanwhile, the pump only runs its programmed basal. Settings carry over.
 
 **Always:** keep TestFlight auto-update off, and screenshot the History before
 deleting the app or switching phones.
 
 ## What's new
 
-**Next build (38)**
+**Build 39** (Loop 3.14.15)
+
+- Updated to Loop 3.14.15. No changes to the history feature.
+
+**Build 38**
 
 - Swiping from Settings to History now slides like a page, the same as going back.
 
