@@ -65,6 +65,24 @@ restore_xcconfig() {
 # Put it back on any normal exit, but not while a merge is half done.
 trap '[[ $STOPPED == 1 ]] || restore_xcconfig' EXIT
 
+# Adds an entry for the new Loop version at the top of "What's new" in the guide.
+# A problem here only skips the entry; it never stops the merge.
+GUIDE="docs/THERAPY_HISTORY_FEATURE.md"
+add_whats_new_entry() {
+    local version="$1" tmp
+    tmp="$(mktemp)" || return 1
+    ENTRY="**Loop $version** (merged $(date +%F))
+
+- Updated to Loop $version. This update didn't change the history feature itself.
+- What changed in Loop: https://loopkit.github.io/loopdocs/version/releases/" \
+    awk '{ print }
+         /^## What.s new$/ && !done { print ""; print ENVIRON["ENTRY"]; done = 1 }
+         END { exit !done }' "$GUIDE" >"$tmp" && cat "$tmp" >"$GUIDE"
+    local result=$?
+    rm -f "$tmp"
+    return $result
+}
+
 # ---------------------------------------------------------------- --undo
 if [[ "${1:-}" == "--undo" ]]; then
     bold "Undo: make all three repositories match GitHub ($BRANCH)"
@@ -182,6 +200,13 @@ if [[ -n "$conflicts" ]]; then
          "" \
          "Usually this is .github/workflows/build_loop.yml or .gitmodules. Keep LoopKit's new" \
          "version of the file and re-add your two small changes (see the guide)."
+fi
+if [[ "$NEW_VERSION" != "$CURRENT_VERSION" ]]; then
+    if add_whats_new_entry "$NEW_VERSION" && git add "$GUIDE"; then
+        ok "Added Loop $NEW_VERSION to What's new in the guide."
+    else
+        echo "    Could not add Loop $NEW_VERSION to What's new in the guide; continuing without it."
+    fi
 fi
 $GIT commit -q --no-edit -m "Merge Loop $NEW_VERSION into $BRANCH" || stop "Could not create the merge commit."
 git submodule update -q --init --recursive || stop "Could not update the other parts of Loop (submodules)."
