@@ -1,27 +1,32 @@
 # Therapy settings history build: quick guide
 
-**Every ~2 months** (TestFlight builds expire after 90 days):
+**Once a month** (set a calendar reminder; TestFlight builds expire after 90 days),
+**and when a new Loop version comes out**, from any browser:
 
-1. GitHub → nadavv/LoopWorkspace → Actions → **4. Build Loop** → Run workflow →
-   branch **feature/therapy-settings-history** → Run. (If it says the workflow is
-   disabled, click **Enable workflow** first; disable it again afterwards to keep the
-   weekly automatic builds off.)
-2. When it finishes (~1 hour), TestFlight → Loop → install that build.
+1. GitHub → nadavv/LoopWorkspace → Actions → **5. Merge newest Loop and build** →
+   Run workflow → branch **feature/therapy-settings-history** → Run.
+   It merges the newest Loop release (if there is one), runs the history tests, and
+   then starts a second run called **Build only**.
+2. When **Build only** finishes, TestFlight → Loop → install that build.
+3. Watch Loop for a day. If something's wrong: TestFlight → Previous Builds.
 
-**When a new Loop version comes out:**
-
-3. On the Mac, in Terminal: `cd ~/xcode/Loop/LoopWorkspace`
-4. Run `Scripts/update_feature_branch.sh` and answer `y` to each question.
-5. Do steps 1–2.
-6. Watch Loop for a day. If something's wrong: TestFlight → Previous Builds.
+There is no automatic schedule: GitHub keeps disabling the scheduled **4. Build Loop**
+in Loop forks. That isn't something you did, and nothing here can fix it. If a workflow
+shows as disabled, click **Enable workflow** and run it.
 
 **If something goes wrong:**
 
-7. Script says "authentication": run `gh auth login`, then step 4 again.
-8. Script says "merge conflict": run `Scripts/update_feature_branch.sh --undo`
-   and ask someone who knows Swift (or an AI coding tool) for help.
-9. Stuck? Install the newest regular Loop build from TestFlight; it builds itself
-   monthly. Settings carry over.
+4. The merge run is red: nothing was built, and the app on your phone is unaffected.
+   Open the run to see why. A "merge conflict" or failed tests need someone who knows
+   Swift (or an AI coding tool).
+5. Workflow 5 isn't in the list: the repository's default branch must be
+   `feature/therapy-settings-history` (Settings → General → Default branch).
+6. Merging on the Mac still works: `cd ~/xcode/Loop/LoopWorkspace`, run
+   `Scripts/update_feature_branch.sh`, then run workflow 5. To throw away a merge
+   that wasn't pushed: `Scripts/update_feature_branch.sh --undo`.
+7. Stuck? Install the newest regular Loop build from TestFlight. Settings carry over.
+   It does **not** rebuild itself: to keep a working fallback, enable **4. Build Loop**
+   and run it on branch **main** every ~2 months.
 
 **Always:** keep TestFlight auto-update off, and screenshot the History before
 deleting the app or switching phones.

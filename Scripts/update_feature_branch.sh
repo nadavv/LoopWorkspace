@@ -9,8 +9,11 @@
 # Usage, from the LoopWorkspace folder:
 #   Scripts/update_feature_branch.sh          merge the newest Loop release
 #   Scripts/update_feature_branch.sh --undo   throw away a merge that was not pushed
+#   Scripts/update_feature_branch.sh --yes    answer yes to everything, including the push
 #
 # Nothing reaches GitHub until you answer "y" to the push question at the end.
+# --yes is what the "5. Merge newest Loop and build" GitHub workflow uses. It pushes
+# only if every merge and the tests succeed.
 
 set -uo pipefail
 
@@ -24,13 +27,23 @@ ROOT="$(pwd)"
 
 bold() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 ok()   { printf '\033[32m    %s\033[0m\n' "$*"; }
-ask()  { local answer; read -r -p "$1 [y/N] " answer; [[ "$answer" == y || "$answer" == Y ]]; }
+ASSUME_YES=0
+[[ "${1:-}" == "--yes" ]] && ASSUME_YES=1
+ask()  {
+    if [[ $ASSUME_YES == 1 ]]; then echo "$1 yes"; return 0; fi
+    local answer; read -r -p "$1 [y/N] " answer; [[ "$answer" == y || "$answer" == Y ]]
+}
 STOPPED=0
 stop() {
     STOPPED=1
+    local STOP_REASON="$1"
     printf '\n\033[31mSTOPPED: %s\033[0m\n' "$1"
     shift
     for line in "$@"; do printf '%s\n' "$line" | sed 's/^/    /'; done
+    if [[ $ASSUME_YES == 1 ]]; then
+        [[ -z "${GITHUB_ACTIONS:-}" ]] || echo "::error::$STOP_REASON"
+        exit 1
+    fi
     printf '\nNothing was pushed to GitHub. To go back to how things were, run:\n    Scripts/update_feature_branch.sh --undo\n'
     exit 1
 }
@@ -101,6 +114,7 @@ push_and_finish() {
     done
     git push -q origin "$BRANCH" || stop "Push of LoopWorkspace failed. If it says 'authentication', run: gh auth login"
     ok "LoopWorkspace pushed."
+    [[ $ASSUME_YES == 0 ]] || return 0
 
     cat <<EOF
 
@@ -179,7 +193,7 @@ bold "5/6  Tests (optional, needs Xcode, about 5-10 minutes)"
 if ask "Run the therapy history tests in the simulator?"; then
     sim="$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')"
     [[ -n "$sim" ]] || stop "No iPhone simulator found. Open Xcode once, or skip the tests."
-    log="$(mktemp -t loop-history-tests)"
+    log="${TEST_LOG:-$(mktemp -t loop-history-tests)}"
     echo "    Running... (full log: $log)"
     if xcodebuild test -project LoopKit/LoopKit.xcodeproj -scheme Shared -destination "id=$sim" \
         -only-testing:LoopKitTests/TherapySettingHistoryFilterTests \

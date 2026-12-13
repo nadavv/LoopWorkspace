@@ -1,0 +1,92 @@
+name: 5. Merge newest Loop and build
+run-name: ${{ inputs.mode }} (${{ github.ref_name }})
+
+# Personal feature branch only. Does online what Scripts/update_feature_branch.sh
+# does on a Mac, then builds. See docs/THERAPY_HISTORY_FEATURE.md.
+#
+# Merging and building are two separate runs on purpose: a run keeps using the
+# workflow files it started with, so the build has to start fresh to pick up any
+# build changes (such as a new Xcode version) that came with the release.
+
+# No schedule on purpose: GitHub keeps disabling scheduled build workflows in Loop
+# forks (github.com/orgs/community/discussions/181236).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to do
+        type: choice
+        default: Merge newest Loop, then build
+        options:
+          - Merge newest Loop, then build
+          - Build only
+
+env:
+  BRANCH: feature/therapy-settings-history
+
+jobs:
+  check_branch:
+    name: Check branch
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check that this runs on the feature branch
+        if: github.ref_name != env.BRANCH
+        run: |
+          echo "::error::Run this on $BRANCH (pick it under 'Use workflow from')."
+          exit 1
+
+  merge:
+    name: Merge newest Loop
+    needs: check_branch
+    if: inputs.mode != 'Build only'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: write # to start the build run
+    steps:
+      - name: Select Xcode version
+        run: sudo xcode-select --switch /Applications/Xcode_27.1.app/Contents/Developer
+
+      - name: Checkout everything with full history
+        uses: actions/checkout@v5
+        with:
+          # Pushes to three repositories, including workflow files.
+          token: ${{ secrets.GH_PAT }}
+          ref: ${{ env.BRANCH }}
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Merge, test and push
+        env:
+          TEST_LOG: ${{ runner.temp }}/history-tests.log
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          Scripts/update_feature_branch.sh --yes
+
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: history-tests-log
+          path: ${{ runner.temp }}/history-tests.log
+          if-no-files-found: ignore
+
+      - name: Start the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run merge_and_build.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f mode="Build only"
+          echo "Merge step finished. The build is now running as a separate **Build only** run." >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build
+    needs: check_branch
+    if: inputs.mode == 'Build only'
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build_loop.yml
+    secrets: inherit
